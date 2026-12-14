@@ -3,30 +3,30 @@
 [![CI](https://github.com/gabrielennes/EventFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielennes/EventFlow/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Plataforma educacional de processamento **event-driven** com NestJS, focada em sistemas distribuídos, confiabilidade e observabilidade.
+Educational **event-driven** processing platform built with NestJS, focused on distributed systems, reliability, and observability.
 
-## Problema
+## Problem
 
-APIs síncronas não escalam bem para trabalho pesado ou falhas parciais. Sem fila, retries e rastreamento, fica difícil garantir processamento confiável e debugar o caminho de um evento.
+Synchronous APIs do not handle heavy work or partial failures well. Without queues, retries, and tracing, it is hard to guarantee reliable processing and debug an event’s path through the system.
 
-## Solução
+## Solution
 
-O EventFlow separa **ingestão** (API) de **processamento** (Worker):
+EventFlow separates **ingestion** (API) from **processing** (Worker):
 
-1. A API persiste o evento no Postgres (`PENDING`) e publica na fila RabbitMQ
-2. O Worker consome a mensagem, aplica idempotência via Redis e atualiza o status
-3. Falhas transitórias fazem retry; após o limite, a mensagem vai para a DLQ (`FAILED`)
-4. Traces e métricas (OpenTelemetry) alimentam Jaeger, Prometheus e Grafana
+1. The API persists the event in Postgres (`PENDING`) and publishes it to RabbitMQ
+2. The Worker consumes the message, applies Redis idempotency, and updates status
+3. Transient failures are retried; after the limit, the message goes to the DLQ (`FAILED`)
+4. OpenTelemetry traces and metrics feed Jaeger, Prometheus, and Grafana
 
-## Arquitetura
+## Architecture
 
 ```mermaid
 flowchart LR
-  Client[Cliente HTTP] --> API[NestJS API]
+  Client[HTTP Client] --> API[NestJS API]
   API --> PG[(PostgreSQL)]
   API --> RQ[[RabbitMQ<br/>eventflow.events.process]]
   RQ --> Worker[NestJS Worker]
-  Worker --> Redis[(Redis<br/>idempotência)]
+  Worker --> Redis[(Redis<br/>idempotency)]
   Worker --> PG
   Worker --> DLQ[[DLQ<br/>eventflow.events.process.dlq]]
   API --> OTel[OpenTelemetry]
@@ -36,18 +36,18 @@ flowchart LR
   Prom --> Grafana[Grafana]
 ```
 
-| Componente | Papel |
-|------------|--------|
-| `apps/api` | REST + publish na fila |
-| `apps/worker` | Consume, processa, ACK/retry/DLQ |
-| PostgreSQL | Fonte de verdade do evento/status |
-| RabbitMQ | Desacoplamento assíncrono |
-| Redis | Lock + marca de processado |
-| OTel + Jaeger/Prometheus/Grafana | Traces e métricas |
+| Component | Role |
+|-----------|------|
+| `apps/api` | REST API + queue publisher |
+| `apps/worker` | Consume, process, ACK / retry / DLQ |
+| PostgreSQL | Source of truth for events and status |
+| RabbitMQ | Asynchronous decoupling |
+| Redis | Processing lock + done marker |
+| OTel + Jaeger / Prometheus / Grafana | Traces and metrics |
 
 ## Stack
 
-- NestJS + TypeScript (monorepo npm workspaces)
+- NestJS + TypeScript (npm workspaces monorepo)
 - PostgreSQL + Prisma
 - RabbitMQ
 - Redis
@@ -56,41 +56,47 @@ flowchart LR
 - Prometheus + Grafana + Jaeger
 - GitHub Actions (CI)
 
-## Como rodar
+## Getting started
 
-### Opção A — stack completa com Docker (recomendado)
+### Option A — full stack with Docker (recommended)
 
 ```bash
 docker compose up -d --build
 ```
 
-Sobe Postgres, RabbitMQ, Redis, Jaeger, Prometheus, Grafana, **API** e **Worker**.
+This starts Postgres, RabbitMQ, Redis, Jaeger, Prometheus, Grafana, **API**, and **Worker**.
 
-Teste rápido:
+Quick test:
 
 ```bash
-curl -X POST http://localhost:3000/events ^
-  -H "Content-Type: application/json" ^
-  -d "{\"type\":\"order.created\",\"source\":\"checkout\",\"payload\":{\"orderId\":\"ORD-1\"}}"
+curl -X POST http://localhost:3000/events \
+  -H "Content-Type: application/json" \
+  -d '{"type":"order.created","source":"checkout","payload":{"orderId":"ORD-1"}}'
 ```
 
-### Opção B — apps no host (dev)
+### Option B — apps on the host (local dev)
 
-1. Copie os exemplos de ambiente:
+1. Copy environment examples:
 
 ```bash
+# Windows
 copy .env.example .env
 copy apps\api\.env.example apps\api\.env
 copy apps\worker\.env.example apps\worker\.env
+
+# Linux / macOS
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/worker/.env.example apps/worker/.env
 ```
 
-2. Suba só a infra:
+2. Start infrastructure only:
 
 ```bash
 docker compose up -d postgres rabbitmq redis jaeger prometheus grafana
 ```
 
-3. Rode os apps:
+3. Run the apps:
 
 ```bash
 npm install
@@ -99,22 +105,20 @@ npm run dev:api
 npm run dev:worker
 ```
 
-> Em Linux/macOS use `cp` no lugar de `copy`.
+## Environment variables
 
-## Variáveis de ambiente
+| File | Purpose |
+|------|---------|
+| [`.env.example`](.env.example) | Notes for local vs Docker hostnames |
+| [`apps/api/.env.example`](apps/api/.env.example) | API running on the host |
+| [`apps/worker/.env.example`](apps/worker/.env.example) | Worker running on the host |
 
-| Arquivo | Uso |
-|---------|-----|
-| [`.env.example`](.env.example) | Notas locais vs Docker |
-| [`apps/api/.env.example`](apps/api/.env.example) | API em modo host |
-| [`apps/worker/.env.example`](apps/worker/.env.example) | Worker em modo host |
+Do not commit `.env` files (they are already in `.gitignore`).
 
-Não commite arquivos `.env` (já estão no `.gitignore`).
+## Endpoints and UIs
 
-## Endpoints e UIs
-
-| Recurso | URL |
-|---------|-----|
+| Resource | URL |
+|----------|-----|
 | API health | http://localhost:3000/health |
 | Worker health | http://localhost:3001/health |
 | API metrics | http://localhost:9464/metrics |
@@ -124,37 +128,37 @@ Não commite arquivos `.env` (já estão no `.gitignore`).
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3002 (`admin` / `admin`) |
 
-## Comportamento runtime
+## Runtime behavior
 
-- Fila: `eventflow.events.process`
+- Queue: `eventflow.events.process`
 - DLQ: `eventflow.events.process.dlq`
 - Status: `PENDING` → `PROCESSING` → `COMPLETED` \| `FAILED`
 - Redis: `eventflow:lock:{id}` / `eventflow:done:{id}`
-- Retry: até 3 tentativas (`x-attempt`), depois DLQ
-- Trace: propagação W3C (`traceparent`) via headers da mensagem
+- Retry: up to 3 attempts (`x-attempt`), then DLQ
+- Trace: W3C propagation (`traceparent`) via message headers
 
-Forçar falha (para ver retry/DLQ):
+Force a failure (to observe retry / DLQ):
 
 ```bash
-curl -X POST http://localhost:3000/events ^
-  -H "Content-Type: application/json" ^
-  -d "{\"type\":\"order.created\",\"source\":\"checkout\",\"payload\":{\"__forceFail\":true}}"
+curl -X POST http://localhost:3000/events \
+  -H "Content-Type: application/json" \
+  -d '{"type":"order.created","source":"checkout","payload":{"__forceFail":true}}'
 ```
 
 ## CI
 
 Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
-Em todo push/PR para `main`:
+On every push/PR to `main`:
 
 1. `npm ci`
 2. Prisma generate + migrate
 3. Lint
-4. Testes (unit + integration)
-5. E2E da API
+4. Unit + integration tests
+5. API e2e tests
 6. Build
 
-Local:
+Locally:
 
 ```bash
 npm run ci
@@ -162,31 +166,31 @@ npm run ci
 
 ## Screenshots
 
-Adicione prints em [`docs/screenshots/`](docs/screenshots/) para o LinkedIn/GitHub:
+![CI](docs/screenshots/ci-passing.png)
 
-- CI verde no GitHub Actions
-- Dashboard Grafana (EventFlow Overview)
-- Trace no Jaeger (API → Worker)
+![Grafana](docs/screenshots/grafana-overview.png)
 
-## O que este projeto demonstra
+![Jaeger](docs/screenshots/jaeger-trace.png)
 
-- Monorepo NestJS com API e Worker separados
-- Mensageria com ACK, retry e dead-letter queue
-- Idempotência e locks com Redis
-- Ciclo de vida de status no banco
-- Observabilidade com OpenTelemetry
-- Pipeline de CI no GitHub Actions
-- Empacotamento com Docker Compose
+## What this project demonstrates
 
-## Fases
+- NestJS monorepo with separate API and Worker apps
+- Messaging with ACK, retry, and dead-letter queue
+- Idempotency and locks with Redis
+- Event status lifecycle in the database
+- Observability with OpenTelemetry
+- CI pipeline with GitHub Actions
+- Packaging with Docker Compose
 
-1. Fundação e monorepo  
-2. API, banco e testes  
+## Phases
+
+1. Foundation and monorepo  
+2. API, database, and tests  
 3. RabbitMQ + Worker  
-4. Redis e resiliência  
-5. Observabilidade  
+4. Redis and resilience  
+5. Observability  
 6. CI (GitHub Actions)  
 
-## Licença
+## License
 
-MIT — veja [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
