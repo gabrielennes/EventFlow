@@ -9,11 +9,11 @@ import {
 
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import request from 'supertest';
 
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RabbitMqPublisher } from '../src/rabbitmq/rabbitmq.publisher.js';
 
 describe('Events API - Database E2E', () => {
   let app: INestApplication;
@@ -21,10 +21,19 @@ describe('Events API - Database E2E', () => {
 
   const createdIds: string[] = [];
 
+  const rabbitMqPublisherMock = {
+    onModuleInit: async () => undefined,
+    onModuleDestroy: async () => undefined,
+    publishProcessEvent: async () => undefined,
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RabbitMqPublisher)
+      .useValue(rabbitMqPublisherMock)
+      .compile();
 
     app = moduleRef.createNestApplication();
 

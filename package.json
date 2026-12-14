@@ -10,8 +10,12 @@
   "scripts": {
     "dev:api": "npm run start:dev --workspace=api",
     "dev:worker": "npm run start:dev --workspace=worker",
-    "build": "npm run build --workspaces",
-    "test": "npm run test --workspaces"
+    "build": "npm run build --workspace=api --workspace=worker",
+    "lint": "npm run lint --workspace=api --workspace=worker",
+    "test": "npm run test --workspace=api --workspace=worker",
+    "test:e2e": "npm run test:e2e --workspace=api",
+    "prisma:generate": "npm exec --workspace=api -- prisma generate",
+    "ci": "npm run lint && npm run test && npm run build"
   },
   "repository": {
     "type": "git",
@@ -24,5 +28,14 @@
   "bugs": {
     "url": "https://github.com/gabrielennes/EventFlow/issues"
   },
-  "homepage": "https://github.com/gabrielennes/EventFlow#readme"
+  "homepage": "https://github.com/gabrielennes/EventFlow#readme",
+  "dependencies": {
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true,
+    "protobufjs@7.6.6": true
+  }
 }

@@ -1,8 +1,8 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { EventsService } from './events.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RabbitMqPublisher } from '../rabbitmq/rabbitmq.publisher.js';
 
 describe('EventsService', () => {
   let service: EventsService;
@@ -17,11 +17,16 @@ describe('EventsService', () => {
     $transaction: vi.fn(),
   };
 
+  const rabbitMqPublisherMock = {
+    publishProcessEvent: vi.fn(),
+  };
+
   beforeEach(() => {
     vi.resetAllMocks();
 
     service = new EventsService(
       prismaMock as unknown as PrismaService,
+      rabbitMqPublisherMock as unknown as RabbitMqPublisher,
     );
   });
 
@@ -49,16 +54,14 @@ describe('EventsService', () => {
 
     prismaMock.event.findUnique.mockResolvedValue(null);
 
-    await expect(service.findOne(id)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(service.findOne(id)).rejects.toThrow(NotFoundException);
 
     expect(prismaMock.event.findUnique).toHaveBeenCalledWith({
       where: { id },
     });
   });
 
-  it('should create an event and return the persisted result', async () => {
+  it('should create an event, publish it, and return the persisted result', async () => {
     const dto = {
       type: 'order.created',
       source: 'checkout',
@@ -77,6 +80,7 @@ describe('EventsService', () => {
     };
 
     prismaMock.event.create.mockResolvedValue(createdEvent);
+    rabbitMqPublisherMock.publishProcessEvent.mockResolvedValue(undefined);
 
     const result = await service.create(dto);
 
@@ -88,6 +92,13 @@ describe('EventsService', () => {
         source: dto.source,
         payload: dto.payload,
       },
+    });
+
+    expect(rabbitMqPublisherMock.publishProcessEvent).toHaveBeenCalledWith({
+      id: createdEvent.id,
+      type: createdEvent.type,
+      source: createdEvent.source,
+      payload: createdEvent.payload,
     });
   });
 

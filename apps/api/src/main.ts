@@ -1,6 +1,17 @@
-import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
-import { ValidationPipe } from '@nestjs/common';
+import { config } from 'dotenv';
+import { resolve } from 'node:path';
+import { startTelemetry } from './telemetry/telemetry.js';
+
+config({ path: resolve(process.cwd(), '.env') });
+
+await startTelemetry({
+  serviceName: 'eventflow-api',
+  metricsPort: 9464,
+});
+
+const { NestFactory } = await import('@nestjs/core');
+const { AppModule } = await import('./app.module.js');
+const { ValidationPipe } = await import('@nestjs/common');
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);

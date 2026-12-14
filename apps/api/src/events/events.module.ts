@@ -2,10 +2,11 @@ import { Module } from '@nestjs/common';
 import { EventsController } from './events.controller.js';
 import { EventsService } from './events.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { RabbitMqModule } from '../rabbitmq/rabbitmq.module.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, RabbitMqModule],
   controllers: [EventsController],
-  providers: [EventsService]
+  providers: [EventsService],
 })
 export class EventsModule {}
