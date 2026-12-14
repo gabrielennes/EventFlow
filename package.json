@@ -21,9 +21,16 @@
     "type": "git",
     "url": "git+https://github.com/gabrielennes/EventFlow.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "nestjs",
+    "event-driven",
+    "rabbitmq",
+    "redis",
+    "opentelemetry",
+    "typescript"
+  ],
+  "author": "Gabriel Ennes",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/gabrielennes/EventFlow/issues"

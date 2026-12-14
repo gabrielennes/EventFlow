@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.vscode
+.idea
+**/*.md
+!README.md
+**/tsbuildinfo
+**/.agents
+**/.claude
+**/.windsurf
+apps/api/skills-lock.json

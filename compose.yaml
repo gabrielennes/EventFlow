@@ -16,19 +16,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-  
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: eventflow-rabbitmq
     restart: unless-stopped
     ports:
-    - "127.0.0.1:5672:5672"
-    - "127.0.0.1:15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: eventflow
       RABBITMQ_DEFAULT_PASS: eventflow_dev
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -87,6 +92,62 @@ services:
     depends_on:
       - prometheus
       - jaeger
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: eventflow-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://eventflow:eventflow_dev@postgres:5432/eventflow?schema=public
+      RABBITMQ_URL: amqp://eventflow:eventflow_dev@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      PORT: 3000
+      OTEL_SERVICE_NAME: eventflow-api
+      OTEL_METRICS_PORT: 9464
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:9464:9464"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    container_name: eventflow-worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://eventflow:eventflow_dev@postgres:5432/eventflow?schema=public
+      RABBITMQ_URL: amqp://eventflow:eventflow_dev@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      PORT: 3001
+      OTEL_SERVICE_NAME: eventflow-worker
+      OTEL_METRICS_PORT: 9465
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:9465:9465"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+      api:
+        condition: service_started
 
 volumes:
   postgres_data:
